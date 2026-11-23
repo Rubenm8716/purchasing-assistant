@@ -25,7 +25,17 @@ from app.conversations import router as conversations_router
 from app.conversations import save_assistant_message
 from uuid import UUID
 
+import os
+from dotenv import load_dotenv
+from openai import AsyncOpenAI
 
+load_dotenv(
+    Path(__file__).resolve().parents[2] / ".env"
+)
+
+client = AsyncOpenAI(
+    api_key=os.getenv("OPENAI_API_KEY")
+)
 
 app = FastAPI(title="Purchasing Assistant API")
 

@@ -241,7 +241,6 @@ def get_conversation(
                 FROM conversations
                 WHERE id = %s
                   AND user_id = %s
-                  AND archived_at IS NULL
                 """,
                 (conversation_id, current_user["id"])
             )
@@ -287,19 +286,20 @@ def get_conversation(
 
 @router.get("")
 def list_conversations(
+    archived: bool = False,
     current_user: dict = Depends(require_password_changed)
 ):
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT id, title, mode, created_at, updated_at
+                SELECT id, title, mode, created_at, updated_at, archived_at
                 FROM conversations
                 WHERE user_id = %s
-                  AND archived_at IS NULL
+                  AND ((%s = FALSE AND archived_at IS NULL) OR (%s = TRUE AND archived_at IS NOT NULL))
                 ORDER BY updated_at DESC, id DESC
                 """,
-                (current_user["id"],)
+                (current_user["id"], archived, archived)
             )
 
             conversations = cur.fetchall()
@@ -311,7 +311,8 @@ def list_conversations(
                 "title": conversation[1],
                 "mode": conversation[2],
                 "created_at": conversation[3],
-                "updated_at": conversation[4]
+                "updated_at": conversation[4],
+                "archived_at": conversation[5]
             }
             for conversation in conversations
         ]
@@ -397,4 +398,38 @@ def rename_conversation(
         "conversation_id": str(result[0]),
         "title": result[1],
         "message": "Conversation renamed successfully"
+    }
+
+
+@router.patch("/{conversation_id}/restore")
+def restore_conversation(
+    conversation_id: UUID,
+    current_user: dict = Depends(require_password_changed)
+):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE conversations
+                SET archived_at = NULL,
+                    updated_at = NOW()
+                WHERE id = %s
+                  AND user_id = %s
+                  AND archived_at IS NOT NULL
+                RETURNING id
+                """,
+                (conversation_id, current_user["id"])
+            )
+
+            result = cur.fetchone()
+
+            if result is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Archived conversation not found"
+                )
+
+    return {
+        "conversation_id": str(result[0]),
+        "message": "Conversation restored successfully"
     }

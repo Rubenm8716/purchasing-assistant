@@ -46,15 +46,15 @@ export default function Home() {
 
   const [conversationId, setConversationId] = useState<string | null>(null);
 
-const [conversationMode, setConversationMode] = useState< "general" | "purchase" > ("general");
+  const [isArchived, setIsArchived] = useState(false);
+
+  const [conversationMode, setConversationMode] = useState< "general" | "purchase" > ("general");
 
   useEffect(() => {
   if (authLoading || !user || user.must_change_password) return;
 
   //const savedId = sessionStorage.getItem("activeConversationId");
   const savedId = sessionStorage.getItem(`activeConversationId:${user.id}`);
-
-
 
   if (savedId) {
     setConversationId(savedId);
@@ -99,6 +99,7 @@ const [conversationMode, setConversationMode] = useState< "general" | "purchase"
         if (cancelled) return;
 
         setConversationMode(data.mode);
+        setIsArchived(data.archived_at !== null);
 
         const restoredMessages: Message[] = data.messages.map(
           (
@@ -177,8 +178,13 @@ function removeAttachment(index: number) {
 
     //if (!text || loading) return;
     //if ((!text && attachments.length === 0) || loading) return;
-    if ((!text && attachments.length === 0) || loading || historyLoading) return;
-
+    //if ((!text && attachments.length === 0) || loading || historyLoading) return;
+    if (
+      (!text && attachments.length === 0) ||
+      loading ||
+      historyLoading ||
+      isArchived
+    ) return;
 
     const selectedFiles = [...attachments];
 
@@ -388,6 +394,7 @@ function removeAttachment(index: number) {
 
     setConversationId(null);
     setConversationMode("general");
+    setIsArchived(false);
     setMessages([]);
     setInput("");
     setAttachments([]);
@@ -528,8 +535,6 @@ function removeAttachment(index: number) {
                       </div>
                     ))}
                   </div>
-
-
                   </div>
                 </div>
               ))}
@@ -544,7 +549,11 @@ function removeAttachment(index: number) {
 
               <div ref={bottomRef} />
             </div>
-
+            {isArchived && !historyLoading && (
+              <div className="border-t border-zinc-800 px-4 py-3 text-center text-sm text-zinc-400">
+                This conversation is archived. Restore it from Chat History to continue.
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="border-t border-zinc-800 py-5">
 
               {attachments.length > 0 && (
@@ -569,20 +578,19 @@ function removeAttachment(index: number) {
               )}
 
               <div className="flex items-end gap-3 rounded-xl border border-zinc-700 bg-zinc-900 p-3">
-
-
-
                 <input
                   ref={fileInputRef}
                   type="file"
                   multiple
                   accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  disabled={isArchived || historyLoading}
                   onChange={handleFilesSelected}
                   className="hidden"
                 />
 
                 <button
                   type="button"
+                  disabled={isArchived || historyLoading}
                   onClick={() => fileInputRef.current?.click()}
                   className="rounded-lg p-3 text-zinc-400 hover:bg-zinc-800 hover:text-white"
                   title="Attach files"
@@ -593,7 +601,12 @@ function removeAttachment(index: number) {
                 <textarea
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask about a purchase..."
+                  disabled={isArchived || historyLoading}
+                  placeholder={
+                    isArchived
+                      ? "This conversation is archived."
+                      : "Ask about a purchase..."
+                  }                  
                   rows={2}
                   //className="max-h-40 min-h-12 flex-1 resize-none bg-transparent p-2 text-white outline-none"
                   className="min-w-0 max-h-40 min-h-12 flex-1 resize-none bg-transparent p-2 text-white outline-none"
@@ -604,12 +617,12 @@ function removeAttachment(index: number) {
                     }
                   }}
                 />
-
                 <button
                   type="submit"
                   disabled={
                     loading ||
                     historyLoading ||
+                    isArchived ||
                     (!input.trim() && attachments.length === 0)
                   }
                   className="rounded-lg bg-white px-5 py-3 font-medium text-black hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"

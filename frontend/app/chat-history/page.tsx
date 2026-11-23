@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../context/AuthContext";
 
-import { MessageCircle, ShoppingCart, Pencil, Check, X } from "lucide-react";
+import { MessageCircle, ShoppingCart, Pencil, Check, X, Archive, ArchiveRestore} from "lucide-react";
+import { createNodeInlinedDataStream } from "next/dist/server/app-render/stream-ops.web";
 
 
 type Conversation = {
@@ -30,33 +31,65 @@ export default function ChatHistoryPage() {
 
   const [saving, setSaving] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<"active" | "archived">("active");
+
   useEffect(() => {
-    async function loadConversations() {
-      try {
-        const response = await fetch("http://localhost:8000/conversations", {
+    const savedTab = sessionStorage.getItem("chatHistoryTab");
+
+    if (savedTab === "archived") {
+      setActiveTab("archived");
+    }
+  }, []);
+
+  function changeTab(tab: "active" | "archived") {
+    sessionStorage.setItem("chatHistoryTab", tab);
+    setActiveTab(tab);
+  }
+
+
+useEffect(() => {
+  const controller = new AbortController();
+
+  async function loadConversations() {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch(
+        `http://localhost:8000/conversations?archived=${activeTab === "archived"}`,
+        {
           credentials: "include",
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to load conversations");
+          signal: controller.signal,
         }
+      );
 
-        const data: { conversations: Conversation[] } = await response.json();
+      if (!response.ok) {
+        throw new Error("Failed to load conversations");
+      }
 
+      const data: { conversations: Conversation[] } =
+        await response.json();
+
+      if (!controller.signal.aborted) {
         setConversations(data.conversations);
-
-        console.log("Loaded conversations:", data.conversations);
-
-      } catch (error) {
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) {
         console.error(error);
         setError("Unable to load conversations.");
-      } finally {
+      }
+    } finally {
+      if (!controller.signal.aborted) {
         setLoading(false);
       }
     }
+  }
 
-    loadConversations();
-  }, []);
+  loadConversations();
+
+  return () => controller.abort();
+}, [activeTab]);
+
 
   async function saveRename(conversationId: string) {
     const title = editedTitle.trim();
@@ -99,8 +132,63 @@ export default function ChatHistoryPage() {
       setSaving(false);
     }
   }
+async function archiveConversation(conversationId: string) {
+  const confirmed = window.confirm(
+    "Archive this conversation? You can restore it later."
+  );
 
+  if (!confirmed) return;
 
+  try {
+    const response = await fetch(
+      `http://localhost:8000/conversations/${conversationId}/archive`,
+      {
+        method: "PATCH",
+        credentials: "include",
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to archive conversation");
+    }
+
+    setConversations((previous) =>
+      previous.filter(
+        (conversation) => conversation.id !== conversationId
+      )
+    );
+
+  } catch (error) {
+    console.error(error);
+    window.alert("Unable to archive conversation. Please try again.");
+  }
+}
+
+async function restoreConversation(conversationId: string) {
+  try {
+    const response = await fetch(
+      `http://localhost:8000/conversations/${conversationId}/restore`,
+      {
+        method: "PATCH",
+        credentials: "include",
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Failed to restore conversation");
+    }
+
+    setConversations((previous) =>
+      previous.filter(
+        (conversation) => conversation.id !== conversationId
+      )
+    );
+
+  } catch (error) {
+    console.error(error);
+    window.alert("Unable to restore conversation. Please try again.");
+  }
+}
 
   return (
     <main className="p-8 text-white">
@@ -111,6 +199,33 @@ export default function ChatHistoryPage() {
       <p className="mt-2 text-zinc-400">
         View and manage your previous conversations.
       </p>
+      <div className="mt-6 flex gap-2 border-b border-zinc-800 pb-3">
+        <button
+          type="button"
+          //onClick={() => setActiveTab("active")}
+          onClick={() => changeTab("active")}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === "active"
+              ? "bg-blue-600 text-white"
+              : "text-zinc-400 hover:bg-zinc-800 hover:text-white"
+          }`}
+        >
+          Active
+        </button>
+
+        <button
+          type="button"
+          //onClick={() => setActiveTab("archived")}
+          onClick={() => changeTab("archived")}
+          className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+            activeTab === "archived"
+              ? "bg-blue-600 text-white"
+              : "text-zinc-400 hover:bg-zinc-800 hover:text-white"
+          }`}
+        >
+          Archived
+        </button>
+      </div>
       <div className="mt-8 space-y-3">
         {loading ? (
           <p className="text-zinc-400">Loading conversations...</p>
@@ -119,10 +234,6 @@ export default function ChatHistoryPage() {
         ) : conversations.length === 0 ? (
           <p className="text-zinc-400">No conversations yet.</p>
         ) : (
-
-
-
-
           conversations.map((conversation) => (
             <div
               key={conversation.id}
@@ -203,7 +314,7 @@ export default function ChatHistoryPage() {
                   <X size={18} />
                 </button>
               </div>
-            ) : (
+            ) : activeTab === "active" ? (
               <button
                 type="button"
                 onClick={() => {
@@ -217,7 +328,31 @@ export default function ChatHistoryPage() {
               >
                 <Pencil size={18} />
               </button>
-            )}
+            ) : null}
+              <button
+                type="button"
+                onClick={() =>
+                  activeTab === "archived"
+                    ? restoreConversation(conversation.id)
+                    : archiveConversation(conversation.id)
+                }
+                disabled={!user || saving || editingId !== null}
+                aria-label={`${
+                  activeTab === "archived" ? "Restore" : "Archive"
+                } ${conversation.title}`}
+                title={
+                  activeTab === "archived"
+                    ? "Restore conversation"
+                    : "Archive conversation"
+                }
+                className="rounded-lg p-2 text-zinc-400 transition-colors hover:bg-zinc-700 hover:text-white disabled:opacity-40"
+              >
+                {activeTab === "archived" ? (
+                  <ArchiveRestore size={18} />
+                ) : (
+                  <Archive size={18} />
+                )}
+              </button>
             </div>
           ))
         )}
