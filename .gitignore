@@ -24,3 +24,6 @@ out/
 
 # Locally uploaded purchase receipts and photos
 /backend/uploads/
+
+# Local database backups
+purchasing_assistant_backup_*.sql
