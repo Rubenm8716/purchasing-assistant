@@ -94,6 +94,55 @@ class AddMessageRequest(BaseModel):
 class RenameConversationRequest(BaseModel):
     title: str = Field(min_length=1, max_length=100)
 
+def get_chat_context(
+    conversation_id: UUID,
+    user_id: str
+):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+
+            cur.execute(
+                """
+                SELECT mode
+                FROM conversations
+                WHERE id = %s
+                  AND user_id = %s
+                  AND archived_at IS NULL
+                """,
+                (conversation_id, user_id)
+            )
+
+            conversation = cur.fetchone()
+
+            if conversation is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Active conversation not found"
+                )
+
+            cur.execute(
+                """
+                SELECT role, content
+                FROM messages
+                WHERE conversation_id = %s
+                ORDER BY created_at ASC, id ASC
+                """,
+                (conversation_id,)
+            )
+
+            messages = cur.fetchall()
+
+    return {
+        "mode": conversation[0],
+        "messages": [
+            {
+                "role": message[0],
+                "content": message[1]
+            }
+            for message in messages
+        ]
+    }
+
 
 def save_assistant_message(
     conversation_id: UUID,

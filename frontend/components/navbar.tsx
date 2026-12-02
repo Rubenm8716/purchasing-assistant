@@ -15,10 +15,12 @@ export default function Navbar() {
   }
 
   const links = [
-    { href: "/", label: "Chat" },
+    //{ href: "/", label: "Chat" },
+    { href: "/?new=1", label: "Chat" },
     { href: "/chat-history", label: "Chat History" },
     { href: "/purchases/new", label: "New Purchase" },
     { href: "/purchases", label: "Purchase History" },
+    { href: "/inventory", label: "Inventory" },
 
     ...(
         user.role === "admin" || user.role === "manager"
@@ -48,7 +50,11 @@ export default function Navbar() {
             key={link.href}
             href={link.href}
             className={`rounded-lg px-4 py-3 transition-colors ${
-                pathname === link.href
+                (
+                    pathname === link.href.split("?")[0] ||
+                    (link.href === "/inventory" &&
+                        pathname.startsWith("/inventory/"))
+                )
                 ? "bg-gray-800 font-medium text-white"
                 : "text-gray-400 hover:bg-gray-900 hover:text-white"
             }`}

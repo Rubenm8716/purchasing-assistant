@@ -3,9 +3,11 @@
 
 // import { useState, useRef, useEffect, type FormEvent } from "react";
 import { useState, useRef, useEffect, type FormEvent } from "react";
+import { Suspense } from "react";
 
 import { useAuth } from "../context/AuthContext";
-import { useRouter } from "next/navigation";
+//import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 type Attachment = {
   id: string;
@@ -23,10 +25,22 @@ type Message = {
   attachments?: Attachment[];
 };
 
+//export default function Home() {
 export default function Home() {
+  return (
+    <Suspense fallback={<div>Loading chat...</div>}>
+      <ChatContent />
+    </Suspense>
+  );
+}
+
+function ChatContent() {
 
   const { user, loading: authLoading, logout } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const newChatRequested = searchParams.get("new") === "1";
 
   useEffect(() => {
     if (authLoading) return;
@@ -50,7 +64,12 @@ export default function Home() {
 
   const [conversationMode, setConversationMode] = useState< "general" | "purchase" > ("general");
 
-  useEffect(() => {
+
+
+
+
+
+  /*useEffect(() => {
   if (authLoading || !user || user.must_change_password) return;
 
   //const savedId = sessionStorage.getItem("activeConversationId");
@@ -61,12 +80,61 @@ export default function Home() {
   } else {
     setHistoryLoading(false);
   }
-  }, [authLoading, user]);
+  }, [authLoading, user]);*/
 
   useEffect(() => {
-    if (!conversationId || authLoading || !user || user.must_change_password) {
+    if (authLoading || !user || user.must_change_password) return;
+
+    if (newChatRequested) {
+
+      chatGeneration.current += 1;
+      skipNextRestore.current = false;
+      setLoading(false);
+
+      sessionStorage.removeItem(`activeConversationId:${user.id}`);
+
+      setConversationId(null);
+      setConversationMode("general");
+      setIsArchived(false);
+      setMessages([]);
+      setInput("");
+      setAttachments([]);
+      setHistoryLoading(false);
+
+      nextId.current = 0;
+
+      router.replace("/");
       return;
     }
+
+    const savedId = sessionStorage.getItem(
+      `activeConversationId:${user.id}`
+    );
+
+    if (savedId) {
+      setConversationId(savedId);
+    } else {
+      setHistoryLoading(false);
+    }
+  }, [authLoading, user, newChatRequested, router]);
+
+
+
+  useEffect(() => {
+    /*if (!conversationId || authLoading || !user || user.must_change_password) {
+      return;
+    }*/
+    if (
+      !conversationId ||
+      authLoading ||
+      !user ||
+      user.must_change_password ||
+      newChatRequested
+    ) {
+      return;
+    }
+
+
 
     if (skipNextRestore.current) {
       skipNextRestore.current = false;
@@ -96,7 +164,7 @@ export default function Home() {
 
         const data = await response.json();
 
-        if (cancelled) return;
+        if (cancelled || newChatRequested) return;
 
         setConversationMode(data.mode);
         setIsArchived(data.archived_at !== null);
@@ -119,7 +187,7 @@ export default function Home() {
         nextId.current = restoredMessages.length;
 
       } catch (error) {
-          if (!cancelled) {
+          if (!cancelled && !newChatRequested) {
             if (
               error instanceof Error &&
               error.message === "CONVERSATION_NOT_FOUND"
@@ -133,7 +201,7 @@ export default function Home() {
             }
           }
         } finally {
-            if (!cancelled) {
+            if (!cancelled && !newChatRequested) {
               setHistoryLoading(false);
             }
           }
@@ -144,7 +212,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [conversationId, authLoading, user]);
+  }, [conversationId, authLoading, user, newChatRequested]);
 
 
 
@@ -155,6 +223,8 @@ export default function Home() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   const skipNextRestore = useRef(false);
+
+  const chatGeneration = useRef(0);
 
   useEffect(() => {
     if (messages.length === 0) return;
@@ -173,6 +243,8 @@ function removeAttachment(index: number) {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    const requestGeneration = chatGeneration.current;
 
     const text = input.trim();
 
@@ -259,6 +331,8 @@ function removeAttachment(index: number) {
 
             const conversationData = await conversationResponse.json();
 
+            if (requestGeneration !== chatGeneration.current) return;
+
             const newConversationId: string = conversationData.conversation_id;
 
             activeConversationId = newConversationId;
@@ -296,6 +370,7 @@ function removeAttachment(index: number) {
             if (!messageResponse.ok) {
               throw new Error("Failed to save message");
             }
+            if (requestGeneration !== chatGeneration.current) return;
           }
 
 
@@ -358,6 +433,8 @@ function removeAttachment(index: number) {
 
       const data = await response.json();
 
+      if (requestGeneration !== chatGeneration.current) return;
+
       const assistantMessage: Message = {
         id: nextId.current++,
         role: "assistant",
@@ -366,6 +443,7 @@ function removeAttachment(index: number) {
 
       setMessages((prev) => [...prev, assistantMessage]);
     } catch (error) {
+      if (requestGeneration !== chatGeneration.current) return;
       console.error(error);
 
       setMessages((prev) => [
@@ -383,12 +461,18 @@ function removeAttachment(index: number) {
         },
       ]);
     } finally {
-      setLoading(false);
+      //setLoading(false);
+      if (requestGeneration === chatGeneration.current) {
+        setLoading(false);
+      }
     }
   }
 
   function handleNewChat() {
-    if (loading || historyLoading || !user) return;
+    if (historyLoading || !user) return;
+    chatGeneration.current += 1;
+    skipNextRestore.current = false;
+    setLoading(false);
 
     sessionStorage.removeItem(`activeConversationId:${user.id}`);
 
@@ -436,7 +520,7 @@ function removeAttachment(index: number) {
             <button
               type="button"
               onClick={handleNewChat}
-              disabled={loading || historyLoading}
+              disabled={historyLoading}
               className="rounded-full bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               New Chat

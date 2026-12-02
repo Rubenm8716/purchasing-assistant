@@ -25,17 +25,10 @@ from app.conversations import router as conversations_router
 from app.conversations import save_assistant_message
 from uuid import UUID
 
-import os
-from dotenv import load_dotenv
-from openai import AsyncOpenAI
+from app.conversations import get_chat_context
+from app.ai_service import generate_response
 
-load_dotenv(
-    Path(__file__).resolve().parents[2] / ".env"
-)
-
-client = AsyncOpenAI(
-    api_key=os.getenv("OPENAI_API_KEY")
-)
+from app.inventory import router as inventory_router
 
 app = FastAPI(title="Purchasing Assistant API")
 
@@ -44,6 +37,8 @@ app.include_router(admin_router)
 app.include_router(purchases_router)
 
 app.include_router(conversations_router)
+
+app.include_router(inventory_router)
 
 app.add_middleware(
     CORSMiddleware,
@@ -160,8 +155,10 @@ async def chat(
     if not messages:
         return{"response": "Please send a message."}
 
-    latest_message = messages[-1].content
-    previous_messages = messages[:-1]
+    context = get_chat_context(
+        conversation_id,
+        current_user["id"]
+    )
 
     # Receipt verification
     if receipts:
@@ -174,19 +171,10 @@ async def chat(
             f"Validated {len(receipts)} file(s): "
             f"{', '.join(filenames)}"
         )
-
-    elif not previous_messages:
-        response = (
-            "I can help with that. "
-            "What project is this purchase for?"
-        )
-
     else:
-        response = (
-            f"Thanks for the additional information: "
-            f"'{latest_message}'. "
-            f"I now have {len(messages)} messages "
-            f"in our conversation"
+        response = await generate_response(
+            messages=context["messages"],
+            mode=context["mode"]
         )
 
     # Save the assistant's response to PostgreSQL
