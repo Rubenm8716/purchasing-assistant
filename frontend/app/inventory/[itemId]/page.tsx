@@ -7,6 +7,7 @@ import { useAuth } from "../../../context/AuthContext";
 import InventoryPhoto from "../../../components/InventoryPhoto";
 
 import Link from "next/link";
+import { Damion } from "next/font/google";
 
 type InventoryCategory = {
     id: string;

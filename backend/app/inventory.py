@@ -7,7 +7,10 @@ from app.permissions import require_password_changed
 
 import os
 from pathlib import Path
+
 from fastapi.responses import FileResponse
+
+from app.photo_storage import resolve_inventory_photo_path
 
 
 router = APIRouter(
@@ -286,30 +289,28 @@ def get_inventory_photo_file(
             detail="Inventory photo is unavailable"
         )
 
-    # Retrieve the configured storage directory
-    storage_dir = os.getenv("INVENTORY_PHOTO_DIR")
+    # Resolve and validate the photograph's storage path
+    try:
+        file_path = resolve_inventory_photo_path(
+            photo["storage_path"]
+        )
 
-    if not storage_dir:
+    except RuntimeError as exc:
         raise HTTPException(
             status_code=500,
-            detail="Inventory photo storage is not configured"
-        )
+            detail=str(exc)
+        ) from exc
 
-    base_dir = Path(storage_dir).resolve()
-    file_path = (base_dir / photo["storage_path"]).resolve()
-
-    # Prevent access outside the inventory storage directory
-    if not file_path.is_relative_to(base_dir):
+    except PermissionError as exc:
         raise HTTPException(
             status_code=403,
-            detail="Invalid photo storage path"
-        )
+            detail=str(exc)
+        ) from exc
 
-    # Verify that the actual file exists
-    if not file_path.is_file():
+    except FileNotFoundError as exc:
         raise HTTPException(
             status_code=404,
-            detail="Inventory photo file not found"
-        )
+            detail=str(exc)
+        ) from exc
 
     return FileResponse(file_path)

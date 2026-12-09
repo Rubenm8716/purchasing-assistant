@@ -30,6 +30,10 @@ from app.ai_service import generate_response
 
 from app.inventory import router as inventory_router
 
+from app.events import router as events_router
+
+from app.cart import router as cart_router
+
 app = FastAPI(title="Purchasing Assistant API")
 
 app.include_router(auth_router)
@@ -40,11 +44,15 @@ app.include_router(conversations_router)
 
 app.include_router(inventory_router)
 
+app.include_router(events_router)
+
+app.include_router(cart_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000"],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
