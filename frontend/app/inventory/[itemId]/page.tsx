@@ -4,6 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "../../../context/AuthContext";
 
+import { useCart } from "../../../context/CartContext";
+
 import InventoryPhoto from "../../../components/InventoryPhoto";
 
 import Link from "next/link";
@@ -45,14 +47,61 @@ function InventoryItemContent() {
 
     const itemId = params.itemId;
 
+    const {
+        addItem,
+        updating,
+        error: cartError,
+        refreshCart,
+    } = useCart();    
+
     // Inventory item state
     const [item, setItem] = useState<InventoryItemDetails | null>(null);
     const [photos, setPhotos] = useState<InventoryPhotoRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
+    // Shopping cart state
+    const [cartQuantity, setCartQuantity] = useState(1);
+    const [cartNotes, setCartNotes] = useState("");
+    const [cartMessage, setCartMessage] = useState("");
+    const [cartActionError, setCartActionError] = useState("");
+
     // Photograph selection
     const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
+
+    // Add inventory item to shopping cart
+    async function handleAddToCart() {
+        if (!item || updating) return;
+
+        setCartMessage("");
+        setCartActionError("");
+
+        if (!Number.isSafeInteger(cartQuantity) || cartQuantity < 1) {
+            setCartActionError("Please enter a valid quantity.");
+            return;
+        }
+
+        try {
+            await addItem({
+                inventory_item_id: item.id,
+                quantity: cartQuantity,
+                notes: cartNotes.trim() || null,
+            });
+
+            setCartMessage(
+                `Added ${cartQuantity} × ${item.name} to your cart.`
+            );
+
+            setCartQuantity(1);
+            setCartNotes("");
+        } catch (err) {
+            setCartActionError(
+                err instanceof Error
+                    ? err.message
+                    : "Failed to add item to cart."
+            );
+        }
+    }
 
     // Verify authentication
     useEffect(() => {
@@ -306,6 +355,126 @@ function InventoryItemContent() {
                                 {item.description ?? "No description available."}
                             </p>
                         </div>
+
+                        {/* Add to Cart */}
+                        <div className="mt-8 space-y-5 border-t border-gray-800 pt-6">
+                            <h3 className="text-xl font-semibold">
+                                Add to Cart
+                            </h3>
+
+                            <div>
+                                <label
+                                    htmlFor="cart-quantity"
+                                    className="text-sm text-gray-400"
+                                >
+                                    Quantity
+                                </label>
+
+                                <div className="mt-2 flex items-center gap-3">
+                                    <button
+                                        type="button"
+                                        disabled={updating || cartQuantity <= 1}
+                                        onClick={() =>
+                                            setCartQuantity((quantity) =>
+                                                Math.max(1, quantity - 1)
+                                            )
+                                        }
+                                        className="h-10 w-10 rounded-lg border border-gray-700 hover:bg-zinc-800 disabled:opacity-40"
+                                    >
+                                        −
+                                    </button>
+
+                                    <input
+                                        id="cart-quantity"
+                                        type="number"
+                                        min={1}
+                                        step={1}
+                                        value={cartQuantity}
+                                        disabled={updating}
+                                        onChange={(e) =>
+                                            setCartQuantity(Number(e.target.value))
+                                        }
+                                        className="h-10 w-20 rounded-lg border border-gray-700 bg-zinc-900 text-center"
+                                    />
+
+                                    <button
+                                        type="button"
+                                        disabled={updating}
+                                        onClick={() =>
+                                            setCartQuantity((quantity) => quantity + 1)
+                                        }
+                                        className="h-10 w-10 rounded-lg border border-gray-700 hover:bg-zinc-800 disabled:opacity-40"
+                                    >
+                                        +
+                                    </button>
+                                </div>
+                            </div>
+
+                            {item.quantity !== null && cartQuantity > item.quantity && (
+                                <p className="text-sm text-amber-400">
+                                    Requested quantity exceeds recorded inventory.
+                                </p>
+                            )}
+
+                            <div>
+                                <label
+                                    htmlFor="cart-notes"
+                                    className="text-sm text-gray-400"
+                                >
+                                    Notes (optional)
+                                </label>
+
+                                <textarea
+                                    id="cart-notes"
+                                    value={cartNotes}
+                                    disabled={updating}
+                                    onChange={(e) => setCartNotes(e.target.value)}
+                                    placeholder="Special instructions for this item..."
+                                    rows={3}
+                                    className="mt-2 w-full rounded-lg border border-gray-700 bg-zinc-900 p-3 text-sm"
+                                />
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={handleAddToCart}
+                                disabled={
+                                    updating ||
+                                    !Number.isSafeInteger(cartQuantity) ||
+                                    cartQuantity < 1
+                                }
+                                className="w-full rounded-lg bg-white px-4 py-3 font-medium text-black transition-colors hover:bg-gray-200 disabled:opacity-50"
+                            >
+                                {updating ? "Adding to Cart..." : "Add to Cart"}
+                            </button>
+
+                            {cartMessage && (
+                                <p role="status" className="text-sm text-green-400">
+                                    {cartMessage}
+                                </p>
+                            )}
+
+                            {cartActionError && (
+                                <p role="alert" className="text-sm text-red-400">
+                                    {cartActionError}
+                                </p>
+                            )}
+
+                            {cartError && (
+                                <div className="space-y-2 text-sm text-amber-400">
+                                    <p>{cartError}</p>
+                                    <button
+                                        type="button"
+                                        disabled={updating}
+                                        onClick={() => void refreshCart()}
+                                        className="underline"
+                                    >
+                                        Refresh cart
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+
                     </div>
                     </div>
                 </div>

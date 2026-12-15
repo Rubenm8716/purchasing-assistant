@@ -4,6 +4,8 @@ import "./globals.css";
 
 import { AuthProvider } from "../context/AuthContext";
 
+import { CartProvider } from "../context/CartContext";
+
 import Navbar from "../components/navbar";
 
 import { Suspense } from "react";
@@ -31,6 +33,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <AuthProvider>
+
+          <CartProvider>
           
           <Suspense fallback={null}>
           <Navbar />
@@ -39,6 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="min-w-0 flex-1 md:ml-60">
           {children}
           </main>
+
+        </CartProvider>
+        
         </AuthProvider>
       </body>
     </html>

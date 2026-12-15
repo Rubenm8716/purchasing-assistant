@@ -1067,7 +1067,7 @@ def retrieve_pull_sheet(
             return {
                 "pull_sheet": pull_sheet,
                 "total_items": len(items),
-                "total_quantity": sum(
+                "total_quantity": sum( 
                     item["quantity"] for item in items
                 ),
                 "items": items,

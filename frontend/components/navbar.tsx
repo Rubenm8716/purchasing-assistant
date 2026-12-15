@@ -5,8 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "../context/AuthContext";
 
+import { useCart } from "../context/CartContext";
+
 export default function Navbar() {
   const { user, loading, logout } = useAuth();
+  const { totalItems } = useCart();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -21,6 +24,8 @@ export default function Navbar() {
     { href: "/purchases/new", label: "New Purchase" },
     { href: "/purchases", label: "Purchase History" },
     { href: "/inventory", label: "Inventory" },
+    { href: "/cart", label: "Cart" },
+    { href: "/events", label: "Events" },
 
     ...(
         user.role === "admin" || user.role === "manager"
@@ -45,23 +50,33 @@ export default function Navbar() {
         </h2>
 
         <nav className="flex flex-col gap-2">
+
         {links.map((link) => (
             <Link
-            key={link.href}
-            href={link.href}
-            className={`rounded-lg px-4 py-3 transition-colors ${
-                (
-                    pathname === link.href.split("?")[0] ||
-                    (link.href === "/inventory" &&
-                        pathname.startsWith("/inventory/"))
-                )
-                ? "bg-gray-800 font-medium text-white"
-                : "text-gray-400 hover:bg-gray-900 hover:text-white"
-            }`}
+                key={link.href}
+                href={link.href}
+                className={`flex items-center justify-between rounded-lg px-4 py-3 transition-colors ${
+                    (
+                        pathname === link.href.split("?")[0] ||
+                        (link.href === "/inventory" &&
+                            pathname.startsWith("/inventory/")) ||
+                        (link.href === "/events" &&
+                            pathname.startsWith("/events/"))
+                    )
+                        ? "bg-gray-800 font-medium text-white"
+                        : "text-gray-400 hover:bg-gray-900 hover:text-white"
+                }`}
             >
-            {link.label}
+                <span>{link.label}</span>
+
+                {link.href === "/cart" && totalItems > 0 && (
+                    <span className="rounded-full bg-zinc-700 px-2 py-1 text-xs font-medium text-white">
+                        {totalItems}
+                    </span>
+                )}
             </Link>
         ))}
+
         </nav>
 
         <div className="mt-auto border-t border-gray-800 pt-5">
