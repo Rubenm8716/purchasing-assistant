@@ -279,6 +279,10 @@ def build_event_details(
         [
             [
                 detail(
+                    "DELIVERY DATE",
+                    format_date(pull_sheet.get("delivery_date"))
+                ),
+                detail(
                     "EVENT DATE",
                     format_date(pull_sheet.get("event_date"))
                 ),
@@ -292,6 +296,7 @@ def build_event_details(
                     "LOCATION",
                     pull_sheet.get("event_location")
                 ),
+                "",
                 detail(
                     "FINALIZED BY",
                     pull_sheet.get("finalized_by_name")
@@ -299,12 +304,14 @@ def build_event_details(
             ]
         ],
         colWidths=[
-            CONTENT_WIDTH / 2,
-            CONTENT_WIDTH / 2
+            CONTENT_WIDTH / 3,
+            CONTENT_WIDTH / 3,
+            CONTENT_WIDTH / 3
         ]
     )
 
     event_details.setStyle(TableStyle([
+        ("SPAN", (0, 1), (1, 1)),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
         ("RIGHTPADDING", (0, 0), (-1, -1), 12),

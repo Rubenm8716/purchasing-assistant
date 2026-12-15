@@ -46,6 +46,11 @@ type UpdateCartItemRequest = {
     notes?: string | null;
 };
 
+// Request payload for transferring the cart to an event
+type FinalizeCartRequest = {
+    event_id: string;
+};
+
 // Shared cart context
 type CartContextType = {
     items: CartItem[];
@@ -61,6 +66,7 @@ type CartContextType = {
         data: UpdateCartItemRequest
     ) => Promise<void>;
     removeItem: (cartItemId: string) => Promise<void>;
+    finalizeCart: (eventId: string) => Promise<void>;
 };
 
 const CartContext = createContext<CartContextType | undefined>(
@@ -189,7 +195,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const modifyCart = useCallback(async (
         path: string,
         method: "POST" | "PATCH" | "DELETE",
-        body?: AddCartItemRequest | UpdateCartItemRequest
+        body?: AddCartItemRequest | UpdateCartItemRequest | FinalizeCartRequest
     ) => {
         if (!canAccessCart) {
             throw new Error("Cart access is unavailable.");
@@ -288,6 +294,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
         );
     }, [modifyCart]);
 
+    // Transfer the current cart to an event
+    const finalizeCart = useCallback(async (
+        eventId: string
+    ) => {
+        await modifyCart(
+            "/cart/finalize",
+            "POST",
+            {
+                event_id: eventId,
+            }
+        );
+    }, [modifyCart]);
+
         return (
         <CartContext.Provider
             value={{
@@ -301,6 +320,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
                 addItem,
                 updateItem,
                 removeItem,
+                finalizeCart,
             }}
         >
             {children}

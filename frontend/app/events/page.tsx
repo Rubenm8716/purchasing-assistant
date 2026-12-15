@@ -13,8 +13,9 @@ type EventRecord = {
     name: string;
     description: string | null;
     location: string | null;
+    delivery_date: string | null;
     event_date: string | null;
-    pickup_date: string | null;
+    pickup_date: string | null;    
     status: EventStatus;
     created_by: string;
     created_by_name: string;
@@ -348,7 +349,17 @@ export default function EventsPage() {
                                 )}
 
                                 {/* Event information */}
-                                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+
+                                    <div>
+                                        <p className="text-xs text-gray-500">
+                                            Delivery Date
+                                        </p>
+
+                                        <p className="mt-1 text-sm">
+                                            {formatDate(event.delivery_date)}
+                                        </p>
+                                    </div>
 
                                     <div>
                                         <p className="text-xs text-gray-500">
@@ -370,7 +381,7 @@ export default function EventsPage() {
                                         </p>
                                     </div>
 
-                                    <div>
+                                    <div className="sm:col-span-2">
                                         <p className="text-xs text-gray-500">
                                             Location
                                         </p>
@@ -389,7 +400,6 @@ export default function EventsPage() {
                                             {event.created_by_name}
                                         </p>
                                     </div>
-
                                 </div>
 
                                 {/* Event footer */}

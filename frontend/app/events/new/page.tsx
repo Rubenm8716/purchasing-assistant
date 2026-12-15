@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import {
+    Suspense,
+    useEffect,
+    useRef,
+    useState,
+    type FormEvent,
+} from "react";
+
+import { useRouter, useSearchParams } from "next/navigation";
+
 import Link from "next/link";
 
 import { useAuth } from "../../../context/AuthContext";
@@ -11,16 +19,27 @@ const INPUT_STYLE =
 
 const LABEL_STYLE = "text-sm text-gray-400";
 
-export default function NewEventPage() {
+function NewEventContent() {
     const { user, loading: authLoading } = useAuth();
     const router = useRouter();
+    const searchParams = useSearchParams();
+
+    // Determine where the user started event creation
+    const fromCart = searchParams.get("from") === "cart";
+
+    const returnPath = fromCart
+        ? "/cart/assign"
+        : "/events";
 
     // Event form state
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
+
     const [location, setLocation] = useState("");
+    const [deliveryDate, setDeliveryDate] = useState("");
     const [eventDate, setEventDate] = useState("");
     const [pickupDate, setPickupDate] = useState("");
+
     const [instructions, setInstructions] = useState("");
 
     // Submission state
@@ -54,12 +73,34 @@ export default function NewEventPage() {
         }
 
         if (
+            deliveryDate &&
             eventDate &&
-            pickupDate &&
-            pickupDate > eventDate
+            deliveryDate > eventDate
         ) {
             setError(
-                "Pickup date cannot be after the event date."
+                "Delivery date cannot be after the event date."
+            );
+            return;
+        }
+
+        if (
+            eventDate &&
+            pickupDate &&
+            pickupDate < eventDate
+        ) {
+            setError(
+                "Pickup date cannot be before the event date."
+            );
+            return;
+        }
+
+        if (
+            deliveryDate &&
+            pickupDate &&
+            pickupDate < deliveryDate
+        ) {
+            setError(
+                "Pickup date cannot be before the delivery date."
             );
             return;
         }
@@ -80,6 +121,7 @@ export default function NewEventPage() {
                         name: name.trim(),
                         description: description.trim() || null,
                         location: location.trim() || null,
+                        delivery_date: deliveryDate || null,
                         event_date: eventDate || null,
                         pickup_date: pickupDate || null,
                         instructions: instructions.trim() || null,
@@ -97,8 +139,16 @@ export default function NewEventPage() {
                 );
             }
 
-            // Return to the events directory
-            router.replace("/events");
+            // Return to the appropriate workflow
+            if (fromCart) {
+                const createdEvent: { id: string } = await response.json();
+
+                router.replace(
+                    `/cart/assign?eventId=${encodeURIComponent(createdEvent.id)}`
+                );
+            } else {
+                router.replace("/events");
+            }
 
         } catch (err) {
             setError(
@@ -121,10 +171,12 @@ export default function NewEventPage() {
 
             {/* Back navigation */}
             <Link
-                href="/events"
+                href={returnPath}
                 className="text-sm text-gray-400 hover:text-white"
             >
-                ← Back to Events
+                {fromCart
+                    ? "← Back to Assignment"
+                    : "← Back to Events"}
             </Link>
 
             {/* Page heading */}
@@ -132,9 +184,10 @@ export default function NewEventPage() {
                 <h1 className="text-3xl font-semibold">
                     Create Event
                 </h1>
-
                 <p className="mt-2 text-gray-400">
-                    Enter the event information and warehouse requirements.
+                    {fromCart
+                        ? "Create a new event for the inventory in your cart."
+                        : "Enter the event information and warehouse requirements."}
                 </p>
             </div>
 
@@ -221,9 +274,29 @@ export default function NewEventPage() {
                                 className={INPUT_STYLE}
                             />
                         </div>
+                        {/* Delivery, event, and pickup dates */}
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
 
-                        {/* Event and pickup dates */}
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                            <div>
+                                <label
+                                    htmlFor="delivery-date"
+                                    className={LABEL_STYLE}
+                                >
+                                    Delivery Date
+                                </label>
+
+                                <input
+                                    id="delivery-date"
+                                    type="date"
+                                    value={deliveryDate}
+                                    max={eventDate || pickupDate || undefined}
+                                    onChange={(e) =>
+                                        setDeliveryDate(e.target.value)
+                                    }
+                                    disabled={submitting}
+                                    className={`${INPUT_STYLE} scheme-dark`}
+                                />
+                            </div>
 
                             <div>
                                 <label
@@ -237,6 +310,8 @@ export default function NewEventPage() {
                                     id="event-date"
                                     type="date"
                                     value={eventDate}
+                                    min={deliveryDate || undefined}
+                                    max={pickupDate || undefined}
                                     onChange={(e) =>
                                         setEventDate(e.target.value)
                                     }
@@ -257,7 +332,7 @@ export default function NewEventPage() {
                                     id="pickup-date"
                                     type="date"
                                     value={pickupDate}
-                                    max={eventDate || undefined}
+                                    min={eventDate || deliveryDate || undefined}
                                     onChange={(e) =>
                                         setPickupDate(e.target.value)
                                     }
@@ -323,7 +398,7 @@ export default function NewEventPage() {
                         <button
                             type="button"
                             disabled={submitting}
-                            onClick={() => router.push("/events")}
+                            onClick={() => router.push(returnPath)}
                             className="rounded-lg border border-gray-700 px-5 py-3 text-sm text-gray-300 hover:bg-zinc-800 disabled:opacity-50"
                         >
                             Cancel
@@ -346,5 +421,18 @@ export default function NewEventPage() {
             </form>
 
         </div>
+    );
+}
+export default function NewEventPage() {
+    return (
+        <Suspense
+            fallback={
+                <p className="p-8">
+                    Loading event form...
+                </p>
+            }
+        >
+            <NewEventContent />
+        </Suspense>
     );
 }

@@ -353,14 +353,20 @@ export default function CartPage() {
 
                             <button
                                 type="button"
-                                disabled
-                                className="w-full rounded-lg bg-white px-4 py-3 font-medium text-black disabled:cursor-not-allowed disabled:opacity-50"
+                                disabled={
+                                    loading ||
+                                    updating ||
+                                    !!error ||
+                                    totalItems === 0
+                                }
+                                onClick={() => router.push("/cart/assign")}
+                                className="w-full rounded-lg bg-white px-4 py-3 font-medium text-black hover:bg-gray-200 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Continue to Event
                             </button>
 
                             <p className="text-center text-xs text-gray-500">
-                                Event assignment coming soon.
+                                Select or create an event to assign your inventory.
                             </p>
 
                             <Link

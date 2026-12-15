@@ -26,14 +26,17 @@ class CreateEventRequest(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     location: str | None = Field(default=None, max_length=500)
+    delivery_date: date | None = None
     event_date: date | None = None
     pickup_date: date | None = None
     instructions: str | None = Field(default=None, max_length=5000)
+
 
 class EventUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     location: str | None = Field(default=None, max_length=500)
+    delivery_date: date | None = None
     event_date: date | None = None
     pickup_date: date | None = None
     instructions: str | None = Field(default=None, max_length=5000)
@@ -56,9 +59,10 @@ def create_event(
             status_code=400,
             detail="Event name cannot be empty"
         )
-    
+
     # Validate event dates
     validate_event_dates(
+        data.delivery_date,
         data.event_date,
         data.pickup_date
     )
@@ -72,17 +76,19 @@ def create_event(
                     name,
                     description,
                     location,
+                    delivery_date,
                     event_date,
                     pickup_date,
                     instructions,
                     created_by
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 RETURNING *;
             """, (
                 name,
                 data.description,
                 data.location,
+                data.delivery_date,
                 data.event_date,
                 data.pickup_date,
                 data.instructions,
@@ -164,6 +170,7 @@ def list_events(
                     e.name,
                     e.description,
                     e.location,
+                    e.delivery_date,
                     e.event_date,
                     e.pickup_date,
                     e.status,
@@ -214,6 +221,7 @@ def get_event(
                     e.name,
                     e.description,
                     e.location,
+                    e.delivery_date,
                     e.event_date,
                     e.pickup_date,
                     e.instructions,
@@ -296,6 +304,7 @@ def update_event(
 
             # Validate the resulting event dates
             validate_event_dates(
+                updates.get("delivery_date", event["delivery_date"]),
                 updates.get("event_date", event["event_date"]),
                 updates.get("pickup_date", event["pickup_date"])
             )
@@ -363,14 +372,29 @@ def update_event(
     return updated_event
 
 def validate_event_dates(
+    delivery_date: date | None,
     event_date: date | None,
     pickup_date: date | None
 ):
-    if event_date is not None and pickup_date is not None:
-        if pickup_date > event_date:
+    if delivery_date is not None and event_date is not None:
+        if delivery_date > event_date:
             raise HTTPException(
                 status_code=400,
-                detail="Pickup date cannot be after the event date"
+                detail="Delivery date cannot be after the event date"
+            )
+
+    if event_date is not None and pickup_date is not None:
+        if pickup_date < event_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Pickup date cannot be before the event date"
+            )
+
+    if delivery_date is not None and pickup_date is not None:
+        if pickup_date < delivery_date:
+            raise HTTPException(
+                status_code=400,
+                detail="Pickup date cannot be before the delivery date"
             )
 
 
@@ -803,6 +827,7 @@ def finalize_pull_sheet(
                 "event_name": event["name"],
                 "event_description": event["description"],
                 "event_location": event["location"],
+                "delivery_date": event["delivery_date"],
                 "event_date": event["event_date"],
                 "pickup_date": event["pickup_date"],
                 "instructions": event["instructions"]
@@ -859,7 +884,7 @@ def finalize_pull_sheet(
                             "pull sheet revision"
                         )
                     )
-
+                
             cursor.execute("""
                 INSERT INTO events.pull_sheets (
                     event_id,
@@ -867,6 +892,7 @@ def finalize_pull_sheet(
                     event_name,
                     event_description,
                     event_location,
+                    delivery_date,
                     event_date,
                     pickup_date,
                     instructions,
@@ -875,7 +901,7 @@ def finalize_pull_sheet(
                 )
                 VALUES (
                     %s, %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s
+                    %s, %s, %s, %s, %s, %s
                 )
                 RETURNING *;
             """, (
@@ -884,6 +910,7 @@ def finalize_pull_sheet(
                 event_snapshot["event_name"],
                 event_snapshot["event_description"],
                 event_snapshot["event_location"],
+                event_snapshot["delivery_date"],
                 event_snapshot["event_date"],
                 event_snapshot["pickup_date"],
                 event_snapshot["instructions"],
@@ -990,6 +1017,7 @@ def get_pull_sheets(
                     ps.event_name,
                     ps.event_description,
                     ps.event_location,
+                    ps.delivery_date,
                     ps.event_date,
                     ps.pickup_date,
                     ps.instructions,
