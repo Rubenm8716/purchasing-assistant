@@ -591,6 +591,13 @@ def update_event_item(
 
             updated_item = cursor.fetchone()
 
+            # Update the parent event timestamp
+            cursor.execute("""
+                UPDATE events.events
+                SET updated_at = NOW()
+                WHERE id = %s;
+            """, (event_id,))            
+
             # 6. Record the modification
             cursor.execute("""
                 INSERT INTO events.event_activity (
@@ -658,6 +665,13 @@ def delete_event_item(
                     status_code=404,
                     detail="Event item not found"
                 )
+
+            # Update the parent event timestamp
+            cursor.execute("""
+                UPDATE events.events
+                SET updated_at = NOW()
+                WHERE id = %s;
+            """, (event_id,))
 
             cursor.execute("""
                 INSERT INTO events.event_activity (
