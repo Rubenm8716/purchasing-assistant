@@ -1,4 +1,5 @@
 
+import os
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
@@ -19,7 +20,16 @@ from fastapi.responses import FileResponse
 
 router = APIRouter(prefix="/purchases", tags=["Purchases"])
 
-UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+#UPLOAD_DIR = Path(__file__).resolve().parent.parent / "uploads"
+
+UPLOAD_DIR = Path(
+    os.getenv(
+        "PURCHASE_UPLOAD_DIR",
+        str(Path(__file__).resolve().parent.parent / "uploads")
+    )
+).expanduser().resolve()
+
+
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
