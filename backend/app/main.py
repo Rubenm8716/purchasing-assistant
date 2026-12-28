@@ -34,6 +34,11 @@ from app.events import router as events_router
 
 from app.cart import router as cart_router
 
+from app.inventory import router as inventory_router
+from app.inventory_management import router as inventory_management_router
+
+from app.inventory_classifications import router as inventory_classifications_router
+
 app = FastAPI(title="Purchasing Assistant API")
 
 app.include_router(auth_router)
@@ -44,9 +49,13 @@ app.include_router(conversations_router)
 
 app.include_router(inventory_router)
 
+app.include_router(inventory_management_router)
+
 app.include_router(events_router)
 
 app.include_router(cart_router)
+
+app.include_router(inventory_classifications_router)
 
 app.add_middleware(
     CORSMiddleware,
