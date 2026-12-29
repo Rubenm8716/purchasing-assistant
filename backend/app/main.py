@@ -41,6 +41,8 @@ from app.inventory_classifications import router as inventory_classifications_ro
 
 from app.inventory_media import router as inventory_media_router
 
+from app.inventory_families import router as inventory_families_router
+
 app = FastAPI(title="Purchasing Assistant API")
 
 app.include_router(auth_router)
@@ -60,6 +62,8 @@ app.include_router(cart_router)
 app.include_router(inventory_classifications_router)
 
 app.include_router(inventory_media_router)
+
+app.include_router(inventory_families_router)
 
 app.add_middleware(
     CORSMiddleware,
